@@ -1,0 +1,14 @@
+{
+  "name": "billing-worker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sample billing worker container for the Atlex full run. Sample code only.",
+  "type": "module",
+  "main": "src/worker.mjs",
+  "scripts": {
+    "start": "node src/worker.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

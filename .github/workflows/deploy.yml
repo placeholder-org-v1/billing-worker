@@ -1,0 +1,60 @@
+# Builds the billing-worker image, pushes it to the billing-worker image repository and deploys it
+# to the billing-worker service in production. Run by hand only. The role to assume and the
+# execution role are repository variables, never written in this file.
+name: deploy
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  ECR_REPOSITORY: billing-worker
+  ECS_SERVICE: billing-worker
+  ECS_CLUSTER: sample-production
+  CONTAINER_NAME: billing-worker
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.DEPLOY_ROLE }}
+          aws-region: us-east-1
+
+      - id: login
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push
+        id: build
+        env:
+          IMAGE: ${{ steps.login.outputs.registry }}/billing-worker:${{ github.sha }}
+        run: |
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+
+      - name: Set the execution role
+        env:
+          EXECUTION_ROLE: ${{ vars.EXECUTION_ROLE }}
+        run: jq --arg role "$EXECUTION_ROLE" '.executionRoleArn = $role' task-definition.json > rendered.json
+
+      - id: render
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: rendered.json
+          container-name: ${{ env.CONTAINER_NAME }}
+          image: ${{ steps.build.outputs.image }}
+
+      - uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.render.outputs.task-definition }}
+          service: ${{ env.ECS_SERVICE }}
+          cluster: ${{ env.ECS_CLUSTER }}
+          wait-for-service-stability: true

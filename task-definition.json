@@ -1,0 +1,23 @@
+{
+  "family": "billing-worker",
+  "requiresCompatibilities": ["FARGATE"],
+  "networkMode": "awsvpc",
+  "cpu": "256",
+  "memory": "512",
+  "containerDefinitions": [
+    {
+      "name": "billing-worker",
+      "image": "billing-worker:latest",
+      "essential": true,
+      "environment": [{ "name": "BILLING_INTERVAL_SECONDS", "value": "60" }],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/billing-worker",
+          "awslogs-region": "us-east-1",
+          "awslogs-stream-prefix": "billing-worker"
+        }
+      }
+    }
+  ]
+}
